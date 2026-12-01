@@ -1,3 +1,25 @@
+@font-face {
+  font-family: 'Google Sans';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(assets/fonts/google-sans-400-italic.woff) format('woff');
+}
+@font-face {
+  font-family: 'Google Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(assets/fonts/google-sans-400-normal.woff) format('woff');
+}
+@font-face {
+  font-family: 'Google Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(assets/fonts/google-sans-700-normal.woff) format('woff');
+}
+
 :root {
   color-scheme: light;
   --ink: #25313b;
@@ -6,7 +28,7 @@
   --muted: #526579;
   --line: #d7e0e7;
   --code: #f1f4f6;
-  font-family: Calibri, "Segoe UI", Arial, sans-serif;
+  font-family: "Google Sans", "Segoe UI", Arial, sans-serif;
   font-size: 18px;
   color: var(--ink);
   background: #fff;

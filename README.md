@@ -1,6 +1,6 @@
 # Content-Based Image Retrieval: A Guide
 
-A responsive, dependency-free article website made from the supplied Word document. All article text, section labels, figures, captions, equations, code lines, and reference links retain their original order. The document's Calibri typography, navy and teal colours, and light code background carry through to the website.
+A responsive, dependency-free article website made from the supplied Word document. All article text, section labels, figures, captions, equations, code lines, and reference links retain their original order. The document's navy and teal colours and light code background carry through to the website. Article typography uses Google Sans as requested.
 
 ## Open locally
 
@@ -29,7 +29,7 @@ python scripts/build.py
 
 The generated HTML can also be edited directly; rebuilding replaces those edits. CSS and JavaScript are kept separately and are not overwritten by rebuilding.
 
-The article has no remote runtime dependencies. Calibri uses the locally installed font, with Segoe UI and Arial as fallbacks. Reference links open their original external sources. Figures link to their local original-resolution images. Clipboard support depends on the browser and is progressively enabled on supported secure contexts, including localhost.
+The article has no remote runtime dependencies. Google Sans is self-hosted in `assets/fonts/` with its SIL Open Font License, with Segoe UI and Arial as fallbacks. Code and equations retain their specialised fonts. Reference links open their original external sources. Figures link to their local original-resolution images. Clipboard support depends on the browser and is progressively enabled on supported secure contexts, including localhost.
 
 ## Validation
 
