@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Content-Based Image Retrieval: A Guide. How computers find visually similar images, from traditional features to deep learning embeddings.">
+<meta name="theme-color" content="#183247">
+<title>Content-Based Image Retrieval: A Guide</title>
+<link rel="stylesheet" href="styles.css">
+<script src="script.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#article">Skip to article</a>
+<header class="site-header">DEEP LEARNING  /  COMPUTER VISION</header>
+<div class="layout">
+<aside class="contents"><details open><summary>On this page</summary><nav aria-label="Article contents"><ol><li><a href="#content-based-image-retrieval-a-guide">Introduction</a></li>
+<li><a href="#how-images-become-searchable">How images become searchable</a></li>
+<li><a href="#how-a-cbir-system-works">How a CBIR system works</a></li>
+<li><a href="#learning-features-with-cnns">Learning features with CNNs</a></li>
+<li><a href="#embeddings-and-metric-learning">Embeddings and metric learning</a></li>
+<li><a href="#finding-the-nearest-images">Finding the nearest images</a></li>
+<li><a href="#building-a-mini-image-search-engine">Building a mini image search engine</a></li>
+<li><a href="#how-do-we-know-retrieval-works">How do we know retrieval works?</a></li>
+<li><a href="#where-cbir-is-useful">Where CBIR is useful</a></li>
+<li><a href="#references">References</a></li></ol></nav></details></aside>
+<main id="article" tabindex="-1"><article>
+<p class="section-label">A GUIDE TO VISUAL SEARCH</p>
+<h1 id="content-based-image-retrieval-a-guide">Content-Based Image Retrieval: A Guide</h1>
+<p class="deck">How computers find visually similar images, from traditional features to deep learning embeddings.</p>
+<p>Imagine that you see a coffee cup with a design you like. You want to find a similar one online, but you do not know the brand or how to describe its shape. Typing “white coffee cup” might return thousands of results, many of them unrelated to what you have in mind. A photograph, however, already contains much of the information needed to search for it.</p>
+<p>This is the basic idea behind Content-Based Image Retrieval (CBIR): using the visual content of an image to find relevant images in a collection. Instead of relying entirely on words, a system analyses what an image contains and compares that information with other images.</p>
+<figure><a class="figure-link" href="assets/images/image1.png" aria-label="Open full-size figure"><img src="assets/images/image1.png" width="1425" height="316" alt="Figure 1. Image-based search, illustrated using a darker query, two related views and an unrelated image. Photographs: Rachel Michetti and Stefan van der Walt (CC0); adapted from scikit-image [12]." loading="lazy"></a>
+<figcaption>Figure 1. Image-based search, illustrated using a darker query, two related views and an unrelated image. Photographs: Rachel Michetti and Stefan van der Walt (CC0); adapted from scikit-image [12].</figcaption></figure>
+<h2 class="intro-heading" id="what-is-an-image-retrieval-system">What is an image retrieval system?</h2>
+<p>Image retrieval is the task of finding images that satisfy a query. A text-based system searches filenames, tags, captions or other associated text. A content-based system derives features directly from the image, such as its colours, textures, shapes or learned visual patterns. Many real-world search engines combine both approaches.</p>
+<p>Unlike image classification, which assigns a label such as “cup” or “cat”, retrieval returns a ranked list of existing images. The goal is not necessarily to name an object, but to find examples that are relevant to the query.</p>
+<p>This guide follows that process from the original pixels to the final ranked results, with particular attention to how deep learning improves visual representations. [1, 2]</p>
+<p class="section-label">01  /  FOUNDATIONS</p>
+<h2 id="how-images-become-searchable">How images become searchable</h2>
+<p>A digital image is a grid of pixels. In a typical RGB image, each pixel contains three values representing red, green and blue. A 224 × 224 RGB image therefore has 150,528 channel values. Comparing every pixel directly is usually a poor way to search: a slight change in lighting, position or scale can change many values even when the object remains the same.</p>
+<p>Instead, a retrieval system calculates a compact description called a feature vector. The purpose is to preserve information useful for similarity while discarding some irrelevant variation.</p>
+<h3 id="traditional-visual-features">Traditional visual features</h3>
+<p>Colour. A colour histogram counts how frequently different intensity or colour ranges appear. It can distinguish an orange sunset from a blue sky, but generally ignores where those colours occur.</p>
+<p>Texture. Repeated local patterns describe surfaces such as brick, fabric or grass. Methods such as local binary patterns and Gabor filters are commonly used to represent texture.</p>
+<p>Shape. Edges, contours and geometric descriptors capture object structure. They can help distinguish a circular plate from a rectangular book, although occlusion and viewpoint can complicate the comparison.</p>
+<figure><a class="figure-link" href="assets/images/image2.png" aria-label="Open full-size figure"><img src="assets/images/image2.png" width="1425" height="492" alt="Figure 2. Traditional features: RGB histogram, brick texture and edge response. Coffee photograph: Rachel Michetti; brick: CC0Textures (CC0), via scikit-image [12]." loading="lazy"></a>
+<figcaption>Figure 2. Traditional features: RGB histogram, brick texture and edge response. Coffee photograph: Rachel Michetti; brick: CC0Textures (CC0), via scikit-image [12].</figcaption></figure>
+<h3 id="the-semantic-gap">The semantic gap</h3>
+<p>Consider a brown cup and a brown cat. They may have similar colour distributions, although their meanings are very different. Conversely, a white cup and a blue cup may look different at the pixel level but belong to the same category. This mismatch between low-level measurements and human interpretation is known as the semantic gap. [1]</p>
+<p>Early CBIR systems depended heavily on manually designed descriptors. Deep learning offers a different approach: learn useful visual features from examples rather than specifying every feature by hand. It reduces some aspects of the semantic gap, but does not eliminate it. [2]</p>
+<p class="section-label">02  /  SYSTEM DESIGN</p>
+<h2 id="how-a-cbir-system-works">How a CBIR system works</h2>
+<p>A retrieval engine generally separates preparation of the image collection from the work performed when a user searches. This separation avoids repeatedly extracting features from every stored image.</p>
+<figure><a class="figure-link" href="assets/images/image3.png" aria-label="Open full-size figure"><img src="assets/images/image3.png" width="1425" height="620" alt="Figure 3. The offline indexing and online retrieval stages. Original diagram." loading="lazy"></a>
+<figcaption>Figure 3. The offline indexing and online retrieval stages. Original diagram.</figcaption></figure>
+<h3 id="offline-preparing-the-database">Offline: preparing the database</h3>
+<p>1. Collect images. Assign each image a stable identifier and keep a mapping to its file or storage location. The collection should represent the domain of interest, such as products or landmarks.</p>
+<p>2. Preprocess and extract features. Convert images to the expected colour format, resize or crop them according to the model, and compute one feature vector for each image.</p>
+<p>3. Store and index. Save the vectors together with image IDs in an index designed for similarity search. New images can be encoded and added without rebuilding the entire collection in many index designs.</p>
+<h3 id="online-responding-to-a-query">Online: responding to a query</h3>
+<p>4. Encode the query. Apply exactly the same preprocessing and feature extractor to the uploaded image. This places the query and database images in a compatible feature space.</p>
+<p>5. Retrieve and rank. Compare the query vector with stored vectors using a similarity measure, retrieve the nearest candidates and return the top K images in ranked order. A later re-ranking step may refine the results.</p>
+<p>The feature extractor and similarity function jointly determine what “similar” means. Changing the model usually requires re-encoding the collection because old and new embeddings may not be comparable. [2, 7]</p>
+<p class="section-label">03  /  DEEP LEARNING</p>
+<h2 id="learning-features-with-cnns">Learning features with CNNs</h2>
+<p>A convolutional neural network (CNN) is a neural network that processes images using learnable filters. A filter slides across an image or feature map, producing an activation that responds to a visual pattern. Stacking layers allows the network to combine simple patterns into more complex representations.</p>
+<p>Early layers often respond to edges or colour transitions. Deeper layers can respond to combinations of textures, shapes and object parts. These are useful tendencies, not fixed rules about what every individual layer must learn.</p>
+<figure><a class="figure-link" href="assets/images/image4.png" aria-label="Open full-size figure"><img src="assets/images/image4.png" width="1425" height="485" alt="Figure 4. Conceptual CNN feature extraction using a coffee photograph. Feature maps are schematic, not measured activations. Photograph: Rachel Michetti, CC0 [12]." loading="lazy"></a>
+<figcaption>Figure 4. Conceptual CNN feature extraction using a coffee photograph. Feature maps are schematic, not measured activations. Photograph: Rachel Michetti, CC0 [12].</figcaption></figure>
+<h3 id="using-a-pretrained-network">Using a pretrained network</h3>
+<p>Training a deep network from scratch requires suitable data and computing resources. Transfer learning allows us to reuse representations from a model trained on another task. ResNet, introduced by He and colleagues, uses residual connections that help optimise deep networks. [4]</p>
+<p>A pretrained ResNet-50 normally ends with a classification layer. For retrieval, we can remove that layer and use the output of global average pooling as an image descriptor. In the standard TorchVision implementation, this produces a vector of 2,048 values per image. The values are learned activations, not individually named properties such as “redness” or “roundness”. [6]</p>
+<h3 id="classification-versus-feature-extraction">Classification versus feature extraction</h3>
+<p>The same network can be useful for two different tasks. For classification, the final layer predicts scores for a fixed set of categories. For retrieval, the intermediate representation is compared against representations of other images. Research on neural codes demonstrated that features learned by CNNs could be reused for image retrieval. [3]</p>
+<p>This approach is a useful baseline. For specialised collections, a model trained only for general classification may not distinguish subtle differences between two items of the same class. Fine-tuning on relevant examples can help.</p>
+<p class="section-label">04  /  REPRESENTATION LEARNING</p>
+<h2 id="embeddings-and-metric-learning">Embeddings and metric learning</h2>
+<p>An embedding is a numerical vector representing an image in a feature space. In a useful retrieval space, images that match the intended notion of relevance tend to be closer together than unrelated images. An embedding may have hundreds or thousands of dimensions, although a simplified two-dimensional plot makes the idea easier to understand.</p>
+<figure><a class="figure-link" href="assets/images/image5.png" aria-label="Open full-size figure"><img src="assets/images/image5.png" width="1398" height="591" alt="Figure 5. Schematic embedding space. Points are illustrative, not outputs of a trained model." loading="lazy"></a>
+<figcaption>Figure 5. Schematic embedding space. Points are illustrative, not outputs of a trained model.</figcaption></figure>
+<h3 id="teaching-a-model-what-similarity-means">Teaching a model what similarity means</h3>
+<p>An image classification objective does not explicitly require two similar images to be close in vector space. Metric learning addresses this by training the representation to reflect similarity relationships. A common technique is triplet loss, which uses three images: an anchor (A), a relevant positive (P), and an unrelated negative (N). [5]</p>
+<p class="equation">L = max(0, d(A, P) − d(A, N) + m)</p>
+<p>Here d is a distance between embeddings (for example, squared Euclidean distance) and m is a positive margin. The loss becomes zero when the negative is at least the margin farther away than the positive. With d(A, P) = 0.4, d(A, N) = 0.6 and m = 0.3, the loss is 0.1; training encourages a better separation.</p>
+<h3 id="what-counts-as-a-positive-example">What counts as a positive example?</h3>
+<p>For category-level retrieval, another photograph of a cup could be a positive. For instance-level retrieval, the positive should show the same specific cup. The latter is more demanding because objects of the same category can be visually alike. This choice should match the intended application.</p>
+<p>Contrastive learning is another way to learn relationships between examples. It can use positive and negative pairs or other training objectives. Both metric learning and transfer learning are important tools for improving retrieval, rather than guarantees of perfect results. [2, 5]</p>
+<p class="section-label">05  /  SIMILARITY AND SEARCH</p>
+<h2 id="finding-the-nearest-images">Finding the nearest images</h2>
+<p>After encoding the images, the engine compares vectors rather than raw pixels. Two widely used measures are Euclidean distance and cosine similarity. For nonzero vectors q and v, these are defined as:</p>
+<p class="equation">Euclidean distance:  d(q, v) = ‖q − v‖₂</p>
+<p class="equation">Cosine similarity:  s(q, v) = (q · v) / (‖q‖₂ ‖v‖₂)</p>
+<p>Euclidean distance measures straight-line separation; smaller values indicate a closer match. Cosine similarity measures how aligned two vectors are; larger values indicate a closer match. Cosine similarity ranges from −1 to 1, and is not a probability of relevance.</p>
+<figure><a class="figure-link" href="assets/images/image6.png" aria-label="Open full-size figure"><img src="assets/images/image6.png" width="721" height="602" alt="Figure 6. Geometry of the worked example: vector direction and straight-line distance." loading="lazy"></a>
+<figcaption>Figure 6. Geometry of the worked example: vector direction and straight-line distance.</figcaption></figure>
+<h3 id="a-simple-numerical-example">A simple numerical example</h3>
+<p>Suppose q = (1, 0), A = (0.8, 0.6) and B = (0, 1). Each vector has unit length. The cosine scores are 0.8 for A and 0 for B. Euclidean distances are √0.4 ≈ 0.632 for A and √2 ≈ 1.414 for B. Both measures rank A ahead of B. For unit-normalised vectors, squared Euclidean distance equals 2 − 2s, so the two rankings agree.</p>
+<h3 id="searching-a-large-collection">Searching a large collection</h3>
+<p>An exact search compares a query with every stored vector. Its time complexity is O(Nd) for N vectors of dimension d. For small collections, this is straightforward. For millions of images, approximate nearest-neighbour (ANN) indexes can reduce search time at the cost of potentially missing some true nearest neighbours.</p>
+<p>FAISS provides exact and approximate indexes. IndexFlatIP performs exact inner-product search; with L2-normalised vectors, it is equivalent to cosine search. More advanced indexes, such as inverted-file and graph-based indexes, offer different speed, memory and accuracy trade-offs. [7]</p>
+<p class="section-label">06  /  IMPLEMENTATION</p>
+<h2 id="building-a-mini-image-search-engine">Building a mini image search engine</h2>
+<p>A practical baseline can be built with Python, PyTorch, TorchVision, Pillow and NumPy. The following example uses ResNet-50 as a fixed feature extractor and performs exact cosine search. Place at least one valid JPG image in an images/ folder and a separate query.jpg beside the script. Install the dependencies with pip install torch torchvision pillow numpy. The pretrained weights may download on the first run. [6]</p>
+<div class="code-block"><button class="copy-code" type="button" hidden>Copy code</button><pre tabindex="0" aria-label="Python example"><code>from pathlib import Path
+from PIL import Image
+import numpy as np
+import torch
+from torchvision.models import resnet50, ResNet50_Weights
+ 
+weights = ResNet50_Weights.DEFAULT
+preprocess = weights.transforms()
+model = resnet50(weights=weights)
+model.fc = torch.nn.Identity()
+model.eval()
+ 
+@torch.inference_mode()
+def embed(path):
+    with Image.open(path) as image:
+        x = preprocess(image.convert(&quot;RGB&quot;)).unsqueeze(0)
+    v = model(x).squeeze(0).numpy()
+    return v / max(np.linalg.norm(v), 1e-12)
+ 
+paths = sorted(Path(&quot;images&quot;).glob(&quot;*.jpg&quot;))
+if not paths:
+    raise ValueError(&quot;Add JPG images to images/ first.&quot;)
+database = np.stack([embed(path) for path in paths])
+query = embed(&quot;query.jpg&quot;)
+scores = database @ query
+indices = np.argsort(-scores)[:5]
+for i in indices:
+    print(paths[i].name, round(float(scores[i]), 3))</code></pre><span class="copy-status" role="status"></span></div>
+<h3 id="what-the-code-does">What the code does</h3>
+<p>The pretrained weights include the required preprocessing. Replacing the final fully connected layer with Identity exposes the pooled feature vector. Evaluation mode and inference_mode disable training behaviour and gradient tracking respectively. Each vector is L2-normalised so its dot product with the query is its cosine similarity.</p>
+<p>The sorted indices select up to five filenames with the largest scores. A larger application could store the vectors once and use FAISS instead of scanning the matrix. This code is a reproducible implementation example; pretrained-model execution and retrieval accuracy were not benchmarked here.</p>
+<p class="section-label">07  /  EXPERIMENT AND EVALUATION</p>
+<h2 id="how-do-we-know-retrieval-works">How do we know retrieval works?</h2>
+<p>Before evaluating a deep model, it helps to establish a simple baseline. For this guide, a small experiment was run on sample images using 16 histogram bins per RGB channel. The resulting 48-dimensional vectors were L2-normalised and compared using cosine similarity. The query was a darkened version of the coffee photograph; the database contained three related views and two unrelated images.</p>
+<figure><a class="figure-link" href="assets/images/image7.png" aria-label="Open full-size figure"><img src="assets/images/image7.png" width="1425" height="341" alt="Figure 7. Actual histogram-based retrieval scores, rounded to three decimals. Images: Rachel Michetti, Stefan van der Walt and CC0Textures, via scikit-image [12]." loading="lazy"></a>
+<figcaption>Figure 7. Actual histogram-based retrieval scores, rounded to three decimals. Images: Rachel Michetti, Stefan van der Walt and CC0Textures, via scikit-image [12].</figcaption></figure>
+<p>The three related images appear before the unrelated ones. The original and mirrored images have identical histograms and therefore tie: colour histograms do not preserve spatial arrangement. This deliberately small near-duplicate experiment illustrates behaviour, not general accuracy. The ResNet example on the preceding page is a separate, unbenchmarked baseline.</p>
+<h3 id="precision-recall-and-ranking-quality">Precision, recall and ranking quality</h3>
+<p>Evaluation requires a set of queries and ground-truth relevance labels. Precision@K measures the fraction of the first K retrieved images that are relevant. Recall@K measures the fraction of all relevant database images retrieved among those K results.</p>
+<p class="equation">Precision@K = relevant in top K / K</p>
+<p class="equation">Recall@K = relevant in top K / total relevant</p>
+<p>In a separate hypothetical example, suppose the database has four relevant images and the first five results contain three. Precision@5 = 3/5 = 0.60 and Recall@5 = 3/4 = 0.75.</p>
+<p>Average precision (AP) also rewards relevant results appearing earlier in the ranking. Under a simple binary-relevance definition, sum the precision at each relevant rank and divide by the total number of relevant images. Mean average precision (mAP) averages AP across all test queries.</p>
+<p>For meaningful testing, use independent queries, define relevance carefully, and report search time as well as ranking quality. Revisited Oxford and Paris are established landmark retrieval benchmarks with revised relevance annotations and evaluation protocols. [8]</p>
+<p class="section-label">08  /  APPLICATIONS AND OUTLOOK</p>
+<h2 id="where-cbir-is-useful">Where CBIR is useful</h2>
+<p>The same basic retrieval architecture can support very different applications. What changes is the collection of images, the definition of relevance and the model used to represent them.</p>
+<p>E-commerce. A shopper can photograph an item and discover products with similar designs. Google Lens, for instance, provides visual matches and can combine them with shopping information; this is a broader system than a pure image-only CBIR engine. [11]</p>
+<p>Medical image archives. Researchers and clinicians can search for visually related cases, for example in an archive of radiographs. Such systems require validated domain-specific models and appropriate privacy controls; retrieving a similar scan is not equivalent to making a diagnosis.</p>
+<p>Digital collections and remote sensing. Museums can retrieve visually related artworks, while analysts can search aerial or satellite archives for similar land-cover patterns. Near-duplicate retrieval can also help organise large photo collections.</p>
+<h3 id="challenges-that-remain">Challenges that remain</h3>
+<p>Similarity is subjective. A user might care about colour while another cares about shape or identity. Lighting, viewpoint, background clutter and partial occlusion can alter embeddings. A model trained on ordinary photographs may perform poorly on scientific images because their visual characteristics differ. Collection bias, privacy, memory use and query latency are also practical concerns. [1, 2]</p>
+<h3 id="beyond-cnns">Beyond CNNs</h3>
+<p>Vision Transformers (ViTs) process images as sequences of patches, using attention to learn relationships between them. Their representations can also serve as retrieval embeddings. CLIP learns aligned image and text representations from image-caption pairs, allowing image-to-image and text-to-image search in a shared space. These methods extend the range of queries a system can support, although they still need evaluation on the target collection. [9, 10]</p>
+<h3 id="conclusion">Conclusion</h3>
+<p>CBIR turns visual search into a comparison of numerical representations. Traditional descriptors capture explicit properties such as colour and texture; deep networks learn richer representations from data. Similarity measures, indexing and ranking then transform these representations into search results. A successful system is one whose results match the user’s intended definition of relevance, while remaining efficient and reliable enough for its application.</p>
+<p class="section-label">09  /  SOURCES</p>
+<h2 id="references">References</h2>
+<p>The following research papers, technical documentation and image sources support the explanations and examples in this guide. All diagrams are original; sample photographs and adaptations are credited in their captions.</p>
+<p class="reference">[1] A. W. M. Smeulders et al. (2000). Content-Based Image Retrieval at the End of the Early Years. IEEE Transactions on Pattern Analysis and Machine Intelligence, 22(12), 1349–1380. <a href="https://doi.org/10.1109/34.895972">DOI: 10.1109/34.895972</a></p>
+<p class="reference">[2] S. R. Dubey (2021). A Decade Survey of Content Based Image Retrieval Using Deep Learning. IEEE Transactions on Circuits and Systems for Video Technology. <a href="https://doi.org/10.1109/TCSVT.2021.3080920">DOI: 10.1109/TCSVT.2021.3080920</a></p>
+<p class="reference">[3] A. Babenko, A. Slesarev, A. Chigorin &amp; V. Lempitsky (2014). Neural Codes for Image Retrieval. ECCV. <a href="https://arxiv.org/abs/1404.1777">arXiv:1404.1777</a></p>
+<p class="reference">[4] K. He, X. Zhang, S. Ren &amp; J. Sun (2016). Deep Residual Learning for Image Recognition. CVPR. <a href="https://openaccess.thecvf.com/content_cvpr_2016/html/He_Deep_Residual_Learning_CVPR_2016_paper.html">CVF Open Access</a></p>
+<p class="reference">[5] F. Schroff, D. Kalenichenko &amp; J. Philbin (2015). FaceNet: A Unified Embedding for Face Recognition and Clustering. CVPR. <a href="https://openaccess.thecvf.com/content_cvpr_2015/html/Schroff_FaceNet_A_Unified_2015_CVPR_paper.html">CVF Open Access</a></p>
+<p class="reference">[6] PyTorch. TorchVision documentation: resnet50, pretrained weights and preprocessing. <a href="https://docs.pytorch.org/vision/main/models/generated/torchvision.models.resnet50.html">TorchVision model documentation</a></p>
+<p class="reference">[7] FAISS. Documentation: MetricType and distances; Faiss indexes. <a href="https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances">Distance and similarity documentation</a> · <a href="https://github.com/facebookresearch/faiss/wiki/Faiss-indexes">Index types</a></p>
+<p class="reference">[8] F. Radenović et al. (2018). Revisiting Oxford and Paris: Large-Scale Image Retrieval Benchmarking. CVPR. <a href="https://arxiv.org/abs/1803.11285">arXiv:1803.11285</a></p>
+<p class="reference">[9] A. Dosovitskiy et al. (2021). An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale. ICLR. <a href="https://arxiv.org/abs/2010.11929">arXiv:2010.11929</a></p>
+<p class="reference">[10] A. Radford et al. (2021). Learning Transferable Visual Models From Natural Language Supervision. ICML, PMLR 139, 8748–8763. <a href="https://proceedings.mlr.press/v139/radford21a.html">PMLR proceedings</a></p>
+<p class="reference">[11] Google (2024). Google Lens now offers shopping product details. The Keyword. <a href="https://blog.google/products-and-platforms/products/shopping/visual-search-lens-shopping/">Google product blog</a></p>
+<p class="reference">[12] scikit-image. Sample image documentation: coffee (Rachel Michetti), chelsea (Stefan van der Walt), brick (CC0Textures). CC0 image credits. <a href="https://scikit-image.org/docs/stable/api/skimage.data.html">Sample images and licensing</a></p>
+</article><footer class="article-footer">Content-Based Image Retrieval: A Guide<a href="#article">Back to top</a></footer></main>
+</div>
+</body>
+</html>
